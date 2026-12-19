@@ -1,1 +1,1 @@
-{ "name": "tokentop", "version": "0.1.0", "license": "MIT", "description": "Lệnh /tokentop: xếp hạng cái gì đang ngốn context kèm gợi ý tiết kiệm token (chỉ báo cáo, không đổi gì)" }
+{ "name": "tokentop", "version": "0.2.0", "license": "MIT", "description": "Bảng /tokentop: xếp hạng cái đang ngốn context kèm gợi ý, và công tắc tắt/bật máy chủ MCP ít dùng để tiết kiệm token", "types": "./types/index.d.ts" }

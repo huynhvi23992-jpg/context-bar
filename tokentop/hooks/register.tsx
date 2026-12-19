@@ -1,6 +1,15 @@
+import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
+import type { Cat, Server, View } from '../types'
+
+const PANE = 'tokentop'
+const view = atom({ plugin: 'tokentop', key: 'view' } as const, null, { shape: 'view-1' })
+const servers = atom({ plugin: 'tokentop', key: 'servers' } as const, [], { shape: 'servers-1' })
+const off = atom({ plugin: 'tokentop', key: 'off' } as const, [], { shape: 'off-1' })
+
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`)
+const norm = (s: string) => s.replace(/[^A-Za-z0-9]/g, '_')
 
 const NAMES: Record<string, string> = {
   system_prompt: 'System prompt',
@@ -13,72 +22,141 @@ const NAMES: Record<string, string> = {
   messages: 'Hội thoại',
 }
 
+async function refresh($: any): Promise<void> {
+  const stored = (await $.store.get('known')) as Record<string, number> | undefined
+  const known: Record<string, number> = { ...(stored ?? {}) }
+  const u = await $.session.usage({ breakdown: 'summary' })
+  const b = u.context.breakdown
+  if (b) {
+    const total = b.totalTokens || 1
+    const used = b.categories
+      .filter((c: any) => c.kind === 'used' && c.tokens > 0)
+      .sort((a: any, c: any) => c.tokens - a.tokens)
+    const cats: Cat[] = used.map((c: any) => ({
+      name: NAMES[c.id ?? ''] ?? c.name,
+      tokens: c.tokens,
+      pct: Math.round((c.tokens / total) * 100),
+    }))
+    const share = (id: string) => ((used.find((c: any) => c.id === id)?.tokens ?? 0) / total) * 100
+    const tips: string[] = []
+    if (share('mcp_tools') >= 8) tips.push(`Công cụ MCP chiếm ${Math.round(share('mcp_tools'))}%: dùng công tắc bên dưới để tắt máy chủ ít dùng.`)
+    if (share('memory_files') >= 8) tips.push(`File memory chiếm ${Math.round(share('memory_files'))}%: rút gọn CLAUDE.md nếu có thể.`)
+    if (share('skills') >= 5) tips.push(`Skill chiếm ${Math.round(share('skills'))}%: gỡ bớt skill ít dùng (mod chưa tắt được).`)
+    const mb = b.messageBreakdown
+    const mbTotal = mb
+      ? mb.toolCallTokens + mb.toolResultTokens + mb.attachmentTokens + mb.assistantMessageTokens + mb.userMessageTokens + mb.unattributedTokens
+      : 0
+    if (mb && mbTotal > 0 && (mb.toolResultTokens / mbTotal) * 100 >= 40) {
+      tips.push(`Kết quả công cụ chiếm ${Math.round((mb.toolResultTokens / mbTotal) * 100)}% hội thoại: hạn chế đọc file lớn, cân nhắc /compact.`)
+    }
+    if (b.percentage >= 70) tips.push('Context trên 70%: chạy /compact hoặc /handoff rồi mở phiên mới.')
+    const v: View = { total: b.totalTokens, max: b.rawMaxTokens, pct: Math.round(b.percentage), model: b.model, cats, tips }
+    await update($, view, () => v)
+
+    const now: Record<string, number> = {}
+    for (const t of b.mcpTools) now[t.serverName] = (now[t.serverName] ?? 0) + t.tokens
+    for (const k of Object.keys(now)) known[k] = now[k] ?? 0
+    await $.store.set('known', known)
+  }
+  const offList = ((await $.store.get('off')) as string[] | undefined) ?? []
+  await update($, off, () => offList)
+  const list: Server[] = Object.keys(known).map(name => ({ name, tokens: known[name] ?? 0 }))
+  list.sort((a, c) => c.tokens - a.tokens)
+  await update($, servers, () => list)
+}
+
+async function toggle($: any, name: string): Promise<void> {
+  const cur = ((await $.store.get('off')) as string[] | undefined) ?? []
+  const next = cur.includes(name) ? cur.filter(n => n !== name) : [...cur, name]
+  await $.store.set('off', next)
+  await update($, off, () => next)
+  await $.ui.invalidate('tool.list')
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'tokentop',
-      description: 'Xếp hạng cái gì đang ngốn context và gợi ý tiết kiệm token',
+      description: 'Mở bảng xếp hạng context, có công tắc tắt máy chủ MCP ít dùng',
     })
     return next(e)
   })
 
   on('command.run', { command: 'tokentop' }, async $ => {
-    const u = await $.session.usage({ breakdown: 'summary' })
-    const b = u.context.breakdown
-    if (!b) {
-      return {
-        text: 'Chưa có số liệu phân loại context (phiên mới hoặc vừa compact). Trao đổi một lượt rồi chạy lại /tokentop.',
-        isTextDisplayOnly: true,
-      }
-    }
+    await refresh($)
+    await $.ui.open({ id: PANE, title: 'Tokentop' })
+    return { text: 'Đã mở bảng Tokentop.', isTextDisplayOnly: true }
+  })
 
-    const total = b.totalTokens || 1
-    const used = b.categories.filter(c => c.kind === 'used' && c.tokens > 0).sort((a, c) => c.tokens - a.tokens)
-    const lines: string[] = []
-    lines.push(`Context: ${fmt(b.totalTokens)} / ${fmt(b.rawMaxTokens)} token (${Math.round(b.percentage)}%) · model ${b.model}`)
-    lines.push('')
-    lines.push('Xếp hạng theo mức ngốn (số liệu là ước tính):')
-    for (const c of used) {
-      const pct = Math.round((c.tokens / total) * 100)
-      lines.push(`- ${NAMES[c.id ?? ''] ?? c.name}: ${fmt(c.tokens)} (${pct}%)`)
-    }
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+    if (!e.agentId) await refresh($)
+    return done
+  })
 
-    const tips: string[] = []
-    const share = (id: string) => ((used.find(c => c.id === id)?.tokens ?? 0) / total) * 100
-    if (share('mcp_tools') >= 8) {
-      const top = [...b.mcpTools].sort((a, c) => c.tokens - a.tokens).slice(0, 3)
-      tips.push(
-        `Công cụ MCP chiếm ${Math.round(share('mcp_tools'))}%: nặng nhất là ${top.map(t => `${t.name} (${fmt(t.tokens)})`).join(', ')}. Cân nhắc tắt máy chủ MCP ít dùng.`,
-      )
-    }
-    if (share('memory_files') >= 8) {
-      const top = [...b.memoryFiles].sort((a, c) => c.tokens - a.tokens)[0]
-      tips.push(
-        `File memory chiếm ${Math.round(share('memory_files'))}%${top ? `: nặng nhất là ${top.path} (${fmt(top.tokens)})` : ''}. Rút gọn CLAUDE.md nếu có thể.`,
-      )
-    }
-    if (share('skills') >= 5) tips.push(`Skill chiếm ${Math.round(share('skills'))}%: gỡ bớt skill ít dùng.`)
-    if (share('system_tools') >= 15) tips.push('Công cụ hệ thống chiếm nhiều: đây là phần cố định của Claude Code, khó giảm.')
+  on('tool.list', async ($, e, next) => {
+    const listed = await next(e)
+    if (listed.value === undefined) return listed
+    const offList = ((await $.store.get('off')) as string[] | undefined) ?? []
+    if (offList.length === 0) return listed
+    const prefixes = offList.map(n => `mcp__${norm(n)}__`)
+    return { value: listed.value.filter(t => !prefixes.some(p => t.name.startsWith(p))) }
+  })
 
-    const mb = b.messageBreakdown
-    const mbTotal = mb
-      ? mb.toolCallTokens + mb.toolResultTokens + mb.attachmentTokens + mb.assistantMessageTokens + mb.userMessageTokens + mb.unattributedTokens
-      : 0
-    if (mb && mbTotal > 0) {
-      const results = (mb.toolResultTokens / mbTotal) * 100
-      if (results >= 40) {
-        const top = [...mb.toolCallsByType].sort((a, c) => c.resultTokens - a.resultTokens)[0]
-        tips.push(
-          `Kết quả công cụ chiếm ${Math.round(results)}% hội thoại${top ? `, nhiều nhất là ${top.name} (${fmt(top.resultTokens)})` : ''}. Hạn chế đọc file lớn hoặc lệnh in nhiều dòng; cân nhắc /compact.`,
-        )
-      }
-    }
-    if (b.percentage >= 70) tips.push('Context đã đầy trên 70%: chạy /compact hoặc /handoff rồi mở phiên mới.')
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Text, Button } = $.ui.resolve(e)
+    const v = await read($, view)
+    const list = await read($, servers)
+    const offList = await read($, off)
 
-    lines.push('')
-    lines.push(tips.length ? 'Gợi ý:' : 'Chưa thấy điểm nào đáng lo.')
-    for (const t of tips) lines.push(`- ${t}`)
+    return (
+      <Box flexDirection="column" gap="sm">
+        <Box gap="sm">
+          <Text bold>
+            {v ? `Context: ${fmt(v.total)} / ${fmt(v.max)} token (${v.pct}%)` : 'Chưa có số liệu: trao đổi một lượt rồi làm mới.'}
+          </Text>
+          <Button key="refresh" label="Làm mới" onPress={() => refresh($)} />
+        </Box>
 
-    return { text: lines.join('\n'), isTextDisplayOnly: true }
+        {v && (
+          <Box flexDirection="column">
+            <Text bold>Cái gì đang ngốn context (ước tính)</Text>
+            {v.cats.map(c => (
+              <Text key={c.name} dimColor>
+                {c.name}: {fmt(c.tokens)} ({c.pct}%)
+              </Text>
+            ))}
+          </Box>
+        )}
+
+        <Box flexDirection="column">
+          <Text bold>Máy chủ MCP (công tắc)</Text>
+          {list.length === 0 && <Text dimColor>Không có máy chủ MCP nào.</Text>}
+          {list.map(s => {
+            const isOff = offList.includes(s.name)
+            return (
+              <Box key={s.name} gap="sm">
+                <Text dimColor={isOff}>
+                  {s.name} · {fmt(s.tokens)} token{isOff ? ' · ĐANG TẮT' : ''}
+                </Text>
+                <Button key={`t-${s.name}`} label={isOff ? 'Bật' : 'Tắt'} onPress={() => toggle($, s.name)} />
+              </Box>
+            )
+          })}
+          <Text dimColor>Thay đổi có hiệu lực từ lượt sau, và làm cache bị dựng lại một lần.</Text>
+        </Box>
+
+        {v && v.tips.length > 0 && (
+          <Box flexDirection="column">
+            <Text bold>Gợi ý</Text>
+            {v.tips.map(t => (
+              <Text key={t} dimColor>
+                - {t}
+              </Text>
+            ))}
+          </Box>
+        )}
+      </Box>
+    )
   })
 }
