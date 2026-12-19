@@ -1,0 +1,12 @@
+{
+  "name": "context-bar",
+  "owner": {
+    "name": "huynhvi23992-jpg"
+  },
+  "plugins": [
+    {
+      "name": "context-bar",
+      "source": "./"
+    }
+  ]
+}

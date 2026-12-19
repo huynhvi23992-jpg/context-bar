@@ -1,0 +1,7 @@
+{
+  "name": "context-bar",
+  "version": "0.1.0",
+  "description": "Thanh hiển thị mức dùng context window ngay phía trên ô chat",
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}
