@@ -27,6 +27,11 @@ Nhấn `y` để thêm marketplace, rồi chọn phạm vi **user** để dùng 
 ```
 /plugin install cache-clock --marketplace huynhvi23992-jpg/context-bar
 ```
+- `handoff`: lệnh `/handoff` tạo bản bàn giao công việc (lưu `HANDOFF.md`) để phiên khác làm tiếp.
+
+```
+/plugin install handoff --marketplace huynhvi23992-jpg/context-bar
+```
 
 ## License
 

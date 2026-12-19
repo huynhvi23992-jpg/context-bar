@@ -23,6 +23,10 @@
     {
       "name": "cache-clock",
       "source": "./cache-clock"
+    },
+    {
+      "name": "handoff",
+      "source": "./handoff"
     }
   ]
 }
