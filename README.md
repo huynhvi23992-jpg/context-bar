@@ -37,6 +37,11 @@ Nhấn `y` để thêm marketplace, rồi chọn phạm vi **user** để dùng 
 ```
 /plugin install self-review --marketplace huynhvi23992-jpg/context-bar
 ```
+- `tokentop`: lệnh `/tokentop` xếp hạng cái đang ngốn context kèm gợi ý tiết kiệm token.
+
+```
+/plugin install tokentop --marketplace huynhvi23992-jpg/context-bar
+```
 
 ## License
 

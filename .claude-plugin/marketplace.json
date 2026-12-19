@@ -31,6 +31,10 @@
     {
       "name": "self-review",
       "source": "./self-review"
+    },
+    {
+      "name": "tokentop",
+      "source": "./tokentop"
     }
   ]
 }
