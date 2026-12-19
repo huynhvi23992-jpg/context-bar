@@ -22,6 +22,11 @@ Nhấn `y` để thêm marketplace, rồi chọn phạm vi **user** để dùng 
 ```
 
 - `agent-board`: bảng theo dõi các trợ lý (subagent) của mô hình, mở lại bằng `/tro-ly`.
+- `cache-clock`: đồng hồ đếm ngược thời gian prompt cache còn sống.
+
+```
+/plugin install cache-clock --marketplace huynhvi23992-jpg/context-bar
+```
 
 ## License
 

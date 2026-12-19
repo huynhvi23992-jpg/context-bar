@@ -19,6 +19,10 @@
     {
       "name": "agent-board",
       "source": "./agent-board"
+    },
+    {
+      "name": "cache-clock",
+      "source": "./cache-clock"
     }
   ]
 }

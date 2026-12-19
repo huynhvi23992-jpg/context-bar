@@ -1,0 +1,1 @@
+{ "name": "cache-clock", "version": "0.1.0", "license": "MIT", "description": "Đồng hồ cache: đếm ngược thời gian prompt cache còn sống, phía trên ô chat", "types": "./types/index.d.ts" }
