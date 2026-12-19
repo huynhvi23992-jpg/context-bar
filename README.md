@@ -18,7 +18,10 @@ Nhấn `y` để thêm marketplace, rồi chọn phạm vi **user** để dùng 
 ```
 /plugin install cost-bar --marketplace huynhvi23992-jpg/context-bar
 /plugin install turn-clock --marketplace huynhvi23992-jpg/context-bar
+/plugin install agent-board --marketplace huynhvi23992-jpg/context-bar
 ```
+
+- `agent-board`: bảng theo dõi các trợ lý (subagent) của mô hình, mở lại bằng `/tro-ly`.
 
 ## License
 

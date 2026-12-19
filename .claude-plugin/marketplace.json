@@ -15,6 +15,10 @@
     {
       "name": "turn-clock",
       "source": "./turn-clock"
+    },
+    {
+      "name": "agent-board",
+      "source": "./agent-board"
     }
   ]
 }

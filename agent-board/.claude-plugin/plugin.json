@@ -1,0 +1,1 @@
+{ "name": "agent-board", "version": "0.1.0", "license": "MIT", "description": "Bảng theo dõi các trợ lý (subagent): trạng thái, việc đang làm, model, token, thời gian", "types": "./types/index.d.ts" }
