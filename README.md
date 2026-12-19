@@ -32,6 +32,11 @@ Nhấn `y` để thêm marketplace, rồi chọn phạm vi **user** để dùng 
 ```
 /plugin install handoff --marketplace huynhvi23992-jpg/context-bar
 ```
+- `self-review`: lệnh `/soilai` cho mô hình tự soi lại việc vừa làm; `/soilai tudong` bật/tắt chế độ tự động.
+
+```
+/plugin install self-review --marketplace huynhvi23992-jpg/context-bar
+```
 
 ## License
 

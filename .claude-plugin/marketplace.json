@@ -27,6 +27,10 @@
     {
       "name": "handoff",
       "source": "./handoff"
+    },
+    {
+      "name": "self-review",
+      "source": "./self-review"
     }
   ]
 }
