@@ -1,0 +1,1 @@
+{ "name": "pace-clock", "version": "0.1.0", "license": "MIT", "description": "Đồng hồ nhịp dùng: so mức dùng hạn mức 5 giờ và 7 ngày với nhịp đều, cảnh báo vượt nhịp và dự báo khi nào cạn", "types": "./types/index.d.ts" }

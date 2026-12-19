@@ -35,6 +35,10 @@
     {
       "name": "tokentop",
       "source": "./tokentop"
+    },
+    {
+      "name": "pace-clock",
+      "source": "./pace-clock"
     }
   ]
 }
