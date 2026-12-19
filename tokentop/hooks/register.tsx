@@ -96,6 +96,7 @@ export const register: Register = on => {
       description: 'Mở bảng xếp hạng context, có công tắc tắt máy chủ MCP ít dùng',
     })
     await refresh($)
+    void $.ui.open({ id: PANE, title: 'Tokentop' })
     return next(e)
   })
 
