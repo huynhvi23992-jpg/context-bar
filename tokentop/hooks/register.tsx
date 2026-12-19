@@ -95,6 +95,7 @@ export const register: Register = on => {
       name: 'tokentop',
       description: 'Mở bảng xếp hạng context, có công tắc tắt máy chủ MCP ít dùng',
     })
+    await refresh($)
     return next(e)
   })
 
@@ -135,6 +136,30 @@ export const register: Register = on => {
     if (offList.length === 0) return listed
     const prefixes = offList.map(n => `mcp__${norm(n)}__`)
     return { value: listed.value.filter(t => !prefixes.some(p => t.name.startsWith(p))) }
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const list = await read($, servers)
+    const offList = await read($, off)
+    const savedTotal = await read($, saved)
+    if (e.props.hasSurvey || list.length === 0) return next(e)
+
+    const savedNow = list.filter(s => offList.includes(s.name)).reduce((n, s) => n + s.tokens, 0)
+    const hints = list.filter(s => isSuggested(s, offList))
+    const potential = hints.reduce((n, s) => n + s.tokens, 0)
+    if (savedNow === 0 && potential === 0) return next(e)
+
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box gap="sm">
+        {savedNow > 0 && (
+          <Text color="success">
+            Tiết kiệm ~{fmt(savedNow)} token/lượt ({offList.length} MCP tắt{savedTotal > 0 ? ` · tích lũy ~${fmt(savedTotal)}` : ''})
+          </Text>
+        )}
+        {potential > 0 && <Text color="warning">Có thể tiết kiệm thêm ~{fmt(potential)}: gõ /tokentop</Text>}
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
