@@ -60,9 +60,22 @@ async function refresh($: any): Promise<void> {
   }
   const offList = ((await $.store.get('off')) as string[] | undefined) ?? []
   await update($, off, () => offList)
-  const list: Server[] = Object.keys(known).map(name => ({ name, tokens: known[name] ?? 0 }))
+  const uses = ((await $.store.get('uses')) as Record<string, number> | undefined) ?? {}
+  const list: Server[] = Object.keys(known).map(name => ({ name, tokens: known[name] ?? 0, uses: uses[norm(name)] ?? 0 }))
   list.sort((a, c) => c.tokens - a.tokens)
   await update($, servers, () => list)
+}
+
+const MIN_TOKENS = 1000
+const isSuggested = (s: Server, offList: string[]) => s.uses === 0 && s.tokens >= MIN_TOKENS && !offList.includes(s.name)
+
+async function turnOffSuggested($: any): Promise<void> {
+  const cur = ((await $.store.get('off')) as string[] | undefined) ?? []
+  const list = await read($, servers)
+  const next = [...cur, ...list.filter(s => isSuggested(s, cur)).map(s => s.name)]
+  await $.store.set('off', next)
+  await update($, off, () => next)
+  await $.ui.invalidate('tool.list')
 }
 
 async function toggle($: any, name: string): Promise<void> {
@@ -86,6 +99,16 @@ export const register: Register = on => {
     await refresh($)
     await $.ui.open({ id: PANE, title: 'Tokentop' })
     return { text: 'Đã mở bảng Tokentop.', isTextDisplayOnly: true }
+  })
+
+  on('tool.call', async ($, e, next) => {
+    if (e.tool.startsWith('mcp__')) {
+      const key = e.tool.split('__')[1] ?? ''
+      const uses = ((await $.store.get('uses')) as Record<string, number> | undefined) ?? {}
+      uses[key] = (uses[key] ?? 0) + 1
+      await $.store.set('uses', uses)
+    }
+    return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -132,18 +155,27 @@ export const register: Register = on => {
         <Box flexDirection="column">
           <Text bold>Máy chủ MCP (công tắc)</Text>
           {list.length === 0 && <Text dimColor>Không có máy chủ MCP nào.</Text>}
+          {list.some(s => isSuggested(s, offList)) && (
+            <Box gap="sm">
+              <Text color="warning">
+                Gợi ý tắt: {list.filter(s => isSuggested(s, offList)).map(s => s.name).join(', ')}
+              </Text>
+              <Button key="off-all" label="Tắt các mục gợi ý" onPress={() => turnOffSuggested($)} />
+            </Box>
+          )}
           {list.map(s => {
             const isOff = offList.includes(s.name)
+            const isHint = isSuggested(s, offList)
             return (
               <Box key={s.name} gap="sm">
-                <Text dimColor={isOff}>
-                  {s.name} · {fmt(s.tokens)} token{isOff ? ' · ĐANG TẮT' : ''}
+                <Text dimColor={isOff} color={isHint ? 'warning' : undefined}>
+                  {s.name} · {fmt(s.tokens)} token · dùng {s.uses} lần{isOff ? ' · ĐANG TẮT' : isHint ? ' · NÊN TẮT' : ''}
                 </Text>
                 <Button key={`t-${s.name}`} label={isOff ? 'Bật' : 'Tắt'} onPress={() => toggle($, s.name)} />
               </Box>
             )
           })}
-          <Text dimColor>Thay đổi có hiệu lực từ lượt sau, và làm cache bị dựng lại một lần.</Text>
+          <Text dimColor>"Nên tắt" = chưa dùng lần nào từ khi bật mod và tốn từ 1k token. Thay đổi có hiệu lực từ lượt sau, và làm cache bị dựng lại một lần.</Text>
         </Box>
 
         {v && v.tips.length > 0 && (

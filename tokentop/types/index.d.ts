@@ -1,5 +1,5 @@
 export type Cat = { name: string; tokens: number; pct: number }
-export type Server = { name: string; tokens: number }
+export type Server = { name: string; tokens: number; uses: number }
 export type View = {
   total: number
   max: number
