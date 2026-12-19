@@ -18,6 +18,8 @@ const dur = (ms: number) => {
 }
 
 export const register: Register = on => {
+  let warned: Record<string, boolean> = {}
+
   on('session.start', async ($, e, next) => {
     $.clock.every(30000, async () => {
       const t = await $.clock.now()
@@ -37,6 +39,18 @@ export const register: Register = on => {
         resetsAt: r.resetsAt ? new Date(r.resetsAt).getTime() : null,
       }))
     await update($, limits, () => list)
+    const t = await $.clock.now()
+    for (const l of list) {
+      const len = WINDOW[l.kind] ?? 0
+      if (!len || l.resetsAt === null) continue
+      const elapsed = Math.min(len, Math.max(0, len - Math.max(0, l.resetsAt - t)))
+      const isOver = elapsed >= len * 0.05 && l.percent > 0 && (l.percent / elapsed) * len > 100
+      if (isOver && !warned[l.kind]) {
+        warned[l.kind] = true
+        $.ui.toast(`Hạn mức ${NAME[l.kind]} đang vượt nhịp: xem gợi ý phía trên ô chat để kéo dài thời gian dùng.`)
+      }
+      if (!isOver) warned[l.kind] = false
+    }
     return next(e)
   })
 
@@ -47,6 +61,7 @@ export const register: Register = on => {
 
     const { Box, Text } = $.ui.resolve(e)
     const rows: { key: string; text: string; color?: string }[] = []
+    const advice: string[] = []
 
     for (const l of list) {
       const len = WINDOW[l.kind] ?? 0
@@ -66,6 +81,14 @@ export const register: Register = on => {
           const toFull = ((100 - l.percent) / l.percent) * elapsed
           text += ` · VƯỢT NHỊP, dự báo cạn sau ${dur(toFull)}`
           color = 'error'
+          const rate = l.percent / elapsed
+          const budget = 100 - l.percent
+          const keep = Math.max(0, Math.min(1, budget / (rate * left)))
+          const at = (f: number) => dur(budget / (rate * f))
+          advice.push(
+            `Hạn mức ${NAME[l.kind]}: cần giảm tốc độ dùng còn ~${Math.round(keep * 100)}% so với hiện tại để đủ đến lúc reset (sau ${dur(left)}).`,
+            `Nếu giảm 30% thì dùng được thêm ~${at(0.7)} (so với ${dur(toFull)}); giảm 50% thì ~${at(0.5)}.`,
+          )
         } else if (l.percent > expected + 5) {
           text += ' · hơi nhanh'
           color = 'warning'
@@ -77,11 +100,28 @@ export const register: Register = on => {
       rows.push({ key: l.kind, text, color })
     }
 
+    const tips = advice.length
+      ? [
+          'Gợi ý hạ token: /tokentop tắt MCP ít dùng · /compact khi context dài · bớt đọc file lớn · /handoff rồi mở phiên mới thay vì kéo dài phiên cũ.',
+          'Gợi ý đổi mô hình: gõ /model chuyển sang mô hình nhẹ hơn (Sonnet hoặc Haiku) cho việc đơn giản; hạ mức suy nghĩ (effort) nếu có; để việc nặng sang sau khi hạn mức reset.',
+        ]
+      : []
+
     return (
       <Box flexDirection="column">
         {rows.map(r => (
           <Text key={r.key} color={r.color} dimColor={!r.color}>
             {r.text}
+          </Text>
+        ))}
+        {advice.map(a => (
+          <Text key={a} color="warning">
+            {a}
+          </Text>
+        ))}
+        {tips.map(t => (
+          <Text key={t} dimColor>
+            {t}
           </Text>
         ))}
       </Box>

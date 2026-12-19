@@ -42,7 +42,7 @@ Nhấn `y` để thêm marketplace, rồi chọn phạm vi **user** để dùng 
 ```
 /plugin install tokentop --marketplace huynhvi23992-jpg/context-bar
 ```
-- `pace-clock`: đồng hồ nhịp dùng hạn mức 5 giờ và 7 ngày, cảnh báo vượt nhịp và dự báo cạn.
+- `pace-clock`: đồng hồ nhịp dùng hạn mức 5 giờ và 7 ngày, cảnh báo vượt nhịp kèm gợi ý hạ token và đổi mô hình.
 
 ```
 /plugin install pace-clock --marketplace huynhvi23992-jpg/context-bar
