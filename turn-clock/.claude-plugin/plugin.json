@@ -1,0 +1,7 @@
+{
+  "name": "turn-clock",
+  "version": "0.1.0",
+  "description": "Đồng hồ turn: thời gian chạy và số công cụ dùng, phía trên ô chat",
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}

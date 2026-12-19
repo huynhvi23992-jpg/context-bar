@@ -10,6 +10,16 @@ Mod cho Claude Code: hiển thị thanh mức dùng context window ngay phía tr
 
 Nhấn `y` để thêm marketplace, rồi chọn phạm vi **user** để dùng cho mọi phiên.
 
+## Các mod khác trong repo
+
+- `cost-bar`: chi phí ước tính của phiên và mức dùng giới hạn (5 giờ, 7 ngày).
+- `turn-clock`: đồng hồ lượt chạy và số lần dùng công cụ.
+
+```
+/plugin install cost-bar --marketplace huynhvi23992-jpg/context-bar
+/plugin install turn-clock --marketplace huynhvi23992-jpg/context-bar
+```
+
 ## License
 
 MIT

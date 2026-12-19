@@ -1,0 +1,7 @@
+{
+  "name": "cost-bar",
+  "version": "0.1.0",
+  "description": "Thanh chi phí ước tính của phiên và mức dùng giới hạn, phía trên ô chat",
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}

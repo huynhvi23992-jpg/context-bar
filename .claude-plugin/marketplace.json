@@ -7,6 +7,14 @@
     {
       "name": "context-bar",
       "source": "./"
+    },
+    {
+      "name": "cost-bar",
+      "source": "./cost-bar"
+    },
+    {
+      "name": "turn-clock",
+      "source": "./turn-clock"
     }
   ]
 }
