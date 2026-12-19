@@ -11,6 +11,6 @@ export type View = {
 
 declare module 'claude-code' {
   interface PluginState {
-    tokentop: { view: Shaped<View | null>; servers: Shaped<Server[]>; off: Shaped<string[]> }
+    tokentop: { view: Shaped<View | null>; servers: Shaped<Server[]>; off: Shaped<string[]>; saved: number }
   }
 }

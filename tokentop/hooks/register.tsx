@@ -6,6 +6,7 @@ import type { Cat, Server, View } from '../types'
 const PANE = 'tokentop'
 const view = atom({ plugin: 'tokentop', key: 'view' } as const, null, { shape: 'view-1' })
 const servers = atom({ plugin: 'tokentop', key: 'servers' } as const, [], { shape: 'servers-1' })
+const saved = atom({ plugin: 'tokentop', key: 'saved' } as const, 0)
 const off = atom({ plugin: 'tokentop', key: 'off' } as const, [], { shape: 'off-1' })
 
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n)}`)
@@ -60,6 +61,8 @@ async function refresh($: any): Promise<void> {
   }
   const offList = ((await $.store.get('off')) as string[] | undefined) ?? []
   await update($, off, () => offList)
+  const savedTotal = Number((await $.store.get('savedTotal')) ?? 0)
+  await update($, saved, () => savedTotal)
   const uses = ((await $.store.get('uses')) as Record<string, number> | undefined) ?? {}
   const list: Server[] = Object.keys(known).map(name => ({ name, tokens: known[name] ?? 0, uses: uses[norm(name)] ?? 0 }))
   list.sort((a, c) => c.tokens - a.tokens)
@@ -113,7 +116,15 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
-    if (!e.agentId) await refresh($)
+    if (!e.agentId) {
+      const known = ((await $.store.get('known')) as Record<string, number> | undefined) ?? {}
+      const offNow = ((await $.store.get('off')) as string[] | undefined) ?? []
+      const perTurn = offNow.reduce((n, name) => n + (known[name] ?? 0), 0)
+      if (perTurn > 0) {
+        await $.store.set('savedTotal', Number((await $.store.get('savedTotal')) ?? 0) + perTurn)
+      }
+      await refresh($)
+    }
     return done
   })
 
@@ -131,6 +142,12 @@ export const register: Register = on => {
     const v = await read($, view)
     const list = await read($, servers)
     const offList = await read($, off)
+    const savedTotal = await read($, saved)
+    const savedNow = list.filter(s => offList.includes(s.name)).reduce((n, s) => n + s.tokens, 0)
+    const hints = list.filter(s => isSuggested(s, offList))
+    const potential = hints.reduce((n, s) => n + s.tokens, 0)
+    const max = v ? v.max : 0
+    const pctOf = (n: number) => (max > 0 ? ` (~${((n / max) * 100).toFixed(1)}% cửa sổ)` : '')
 
     return (
       <Box flexDirection="column" gap="sm">
@@ -151,6 +168,18 @@ export const register: Register = on => {
             ))}
           </Box>
         )}
+
+        <Box flexDirection="column">
+          <Text bold>Tiết kiệm token (ước tính)</Text>
+          <Text color={savedNow > 0 ? 'success' : undefined} dimColor={savedNow === 0}>
+            Đang tắt: giảm ~{fmt(savedNow)} token mỗi lượt{pctOf(savedNow)}
+          </Text>
+          {potential > 0 && (
+            <Text color="warning">Nếu tắt các mục gợi ý: giảm thêm ~{fmt(potential)} token mỗi lượt{pctOf(potential)}</Text>
+          )}
+          {savedTotal > 0 && <Text dimColor>Tích lũy từ khi tắt: ~{fmt(savedTotal)} token không phải nạp</Text>}
+          <Text dimColor>Là kích thước context giảm đi, không phải số tiền. Cache có thể làm chi phí thật thấp hơn.</Text>
+        </Box>
 
         <Box flexDirection="column">
           <Text bold>Máy chủ MCP (công tắc)</Text>
